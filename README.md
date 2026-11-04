@@ -15,6 +15,10 @@ A collection of online demos showing variously scenario using DevExtreme widgets
 * [The same, as measured values](https://eugeniykiyashko.github.io/DevExtreme-dxDemos/demos/Devextreme-fluent-next-disabled-states/review.html) - one static file, no library needed. A snapshot of 2 September; the live pages above are current.
 * [Theme modes, every supported use](https://eugeniykiyashko.github.io/DevExtreme-dxDemos/demos/Devextreme-fluent-next-theme-modes/index.html) - both colour modes ship in one bundle and a class picks between them. Naming a mode on any element, inverting against the nearest enclosing one at any depth, widgets and overlays inside a scope, switching live, swatches, role overrides, `themes.mode(element)` - and the things that deliberately do not follow. Twelve checks run on the page itself, so a broken case is named rather than merely looking wrong.
 
+## Icon fonts - build review
+
+* [DXIcons before and after](https://eugeniykiyashko.github.io/DevExtreme-dxDemos/demos/Devextreme-icon-fonts-before-after/index.html) - every icon of the generic, material and fluent fonts in three versions: the IcoMoon font in main, the font built from the svg files in [PR 35825](https://github.com/DevExpress/DevExtreme/pull/35825) and the svg drawing itself, at actual size and as magnified pixels. The pixel comparison runs in the viewer's browser, so opening the page on Windows gives that platform's numbers. The page is in Russian.
+
 ## Fix validation
 
 * [dxRangeSelector - the slider marker text leaves its marker in RTL mode (5228)](https://eugeniykiyashko.github.io/DevExtreme-dxDemos/demos/Devextreme-dxRangeSelector-rtl-slider-marker/index.html) - the sample from the issue runs on two 26.2.0 builds, before and after the fix: each frame creates the range selector with `rtlEnabled: true`, the buttons switch the option at runtime in both frames, and every action reports where the text of each slider marker lies against its marker.
