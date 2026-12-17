@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Editors: a touch scroll that starts on the clear button clears the value</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; font: 13px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif; color: #263238; background: #fff; }
+  header { padding: 14px 18px; border-bottom: 1px solid #cfd8dc; }
+  header h1 { margin: 0 0 4px; font-size: 16px; }
+  header p { margin: 0 0 6px; max-width: 105ch; color: #546e7a; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; background: #eceff1; padding: 1px 4px; border-radius: 3px; }
+  section { padding: 12px 18px; border-bottom: 1px solid #cfd8dc; }
+  summary { cursor: pointer; }
+  summary::marker { color: #607d8b; }
+  section > h2, summary h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #607d8b; }
+  ol { margin: 0 0 10px; padding-left: 20px; max-width: 105ch; }
+  pre { margin: 8px 0 0; padding: 10px 12px; background: #eceff1; border-radius: 4px; overflow-x: auto;
+        font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; }
+  pre .was { color: #b71c1c; }
+  pre .now { color: #1b5e20; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 4px 10px; border: 1px solid #cfd8dc; text-align: left; }
+  thead th { background: #eceff1; font-weight: 600; }
+  td.number { text-align: right; white-space: nowrap; }
+  .links { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .links a, button { font: inherit; padding: 6px 14px; border: 1px solid #90a4ae; border-radius: 4px;
+                     background: #fff; color: inherit; text-decoration: none; cursor: pointer; }
+  .links a:hover, button:hover { background: #eceff1; }
+  .cols { display: flex; align-items: stretch; border-bottom: 1px solid #cfd8dc; }
+  .col { flex: 1 1 0; min-width: 0; border-right: 1px solid #cfd8dc; display: flex; flex-direction: column; }
+  .col:last-child { border-right: 0; }
+  .col > h3 { margin: 0; padding: 8px 12px; font-size: 12px; font-weight: 600; background: #eceff1; border-bottom: 1px solid #cfd8dc; }
+  .col > h3 small { display: block; font-weight: 400; color: #607d8b; }
+  iframe { width: 100%; height: 560px; border: 0; }
+  .verdict { padding: 8px 12px; border-top: 1px solid #cfd8dc; font-size: 12px; }
+  .pass { color: #1b5e20; font-weight: 600; }
+  .fail { color: #b71c1c; font-weight: 600; }
+  .info { color: #0d47a1; font-weight: 600; }
+  .muted { color: #607d8b; }
+  #no-touch { margin: 0; padding: 12px 18px; background: #fff3e0; border-bottom: 1px solid #ffb74d; color: #6d4c00; }
+  #no-touch b { display: block; margin-bottom: 3px; font-size: 14px; }
+  .narrow-only { display: none; }
+  @media (max-width: 760px) {
+    .wide-only { display: none; }
+    .narrow-only { display: block; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Editors: a touch scroll that starts on the clear button clears the value (T1339553)</h1>
+  <p>On a phone or tablet, an editor with a clear button (TextBox, SelectBox, DropDownBox, DateBox and others) lost
+  its value when a finger started to scroll the page on the clear button, and the page did not scroll.</p>
+  <p>The clear button cleared the value at the moment of touch, without waiting for a click, and cancelled
+  <code>touchstart</code> to keep the input focused. A cancelled <code>touchstart</code> blocks both the scroll and the
+  click. With the fix
+  (<a href="https://github.com/DevExpress/DevExtreme/pull/37084">DevExpress/DevExtreme PR 37084</a>) the clear button
+  clears the value on click only, and cancelling <code>mousedown</code> keeps the input focused.</p>
+</header>
+
+<section>
+  <h2>How to check</h2>
+  <ol>
+    <li>Use a touch screen: a phone, a tablet, or device emulation in the browser's developer tools. Reload the page
+    after you turn the emulation on.</li>
+    <li>Put a finger on a clear button (×) and swipe up, as if to scroll the page.</li>
+    <li>Tap a clear button.</li>
+  </ol>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>gesture on the clear button</th><th>before the fix</th><th>with the fix</th></tr></thead>
+      <tbody>
+        <tr><td>swipe</td><td class="fail">value cleared, page stays in place</td><td class="pass">page scrolls, value kept</td></tr>
+        <tr><td>tap</td><td>value cleared</td><td>value cleared</td></tr>
+        <tr><td>long press</td><td>value cleared at touch</td><td>value kept: the browser sends no click after a long press</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="links">
+    <span>Full page, convenient on a phone:</span>
+    <a href="frame.html?build=before">before the fix</a>
+    <a href="frame.html?build=after">with the fix</a>
+  </div>
+</section>
+
+<section>
+  <details>
+    <summary><h2 style="display:inline">The change</h2></summary>
+<pre><i>__internal/ui/text_box/text_editor.clear.ts</i>
+<span class="was">- import pointer from '@js/common/core/events/pointer';
+- const pointerDown = pointer.down;</span>
+
+  eventsEngine.on(
+    $button,
+<span class="was">-   addNamespace(pointerDown, editorName),
+-   (e: DxEvent&lt;PointerEvent&gt;) =&gt; {</span>
+<span class="now">+   addNamespace('mousedown', editorName),
++   (e: DxEvent&lt;MouseEvent&gt;) =&gt; {</span>
+      e.preventDefault();
+<span class="was">-     if (e.pointerType !== 'mouse') {
+-       this.editor?._clearValueHandler?.(e);
+-     }</span>
+    },
+  );
+
+<i>unchanged: the click handler that clears the value</i>
+  eventsEngine.on(
+    $button,
+    addNamespace(click, editorName),
+    (e: DxEvent): void =&gt; {
+      this.editor?._clearValueHandler?.(e);
+    },
+  );</pre>
+  </details>
+</section>
+
+<p id="no-touch" class="wide-only" hidden>
+  <b>This browser reports no touch screen, so the defect cannot be reproduced here.</b>
+  With a mouse both builds clear the value on click. Open the page on a phone or tablet, or turn on device emulation
+  in the browser's developer tools and reload the page.
+</p>
+
+<p class="narrow-only muted" style="margin: 0; padding: 12px 18px;">The two builds side by side need a wider screen.
+Use the full page links above.</p>
+
+<div class="wide-only">
+  <section>
+    <h2>Frames</h2>
+    <div class="links" style="margin-top: 0">
+      <button id="reset" type="button">Reset both frames</button>
+      <span class="muted">Both frames run DevExtreme 27.1.0 built from the same tree on December 16, 2026;
+      the only difference between the two bundles is the change above.</span>
+    </div>
+  </section>
+
+  <div class="cols">
+    <div class="col">
+      <h3>before the fix <small>js/dx.all.debug.before.js</small></h3>
+      <iframe id="frame-before" title="before the fix"></iframe>
+      <div class="verdict" id="verdict-before">loading…</div>
+    </div>
+    <div class="col">
+      <h3>with the fix <small>js/dx.all.debug.after.js</small></h3>
+      <iframe id="frame-after" title="with the fix"></iframe>
+      <div class="verdict" id="verdict-after">loading…</div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Gestures made in the frames</h2>
+    <div class="scroll">
+      <table id="results">
+        <thead>
+          <tr><th>build</th><th>#</th><th>editor</th><th>gesture</th><th>finger moved</th><th>page scrolled</th>
+              <th>value</th><th>verdict</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var TITLES = { before: 'before the fix', after: 'with the fix' };
+  var EMPTY_ROW = '<tr><td class="muted" colspan="8">no gestures on a clear button yet</td></tr>';
+  var frames = {
+    before: document.getElementById('frame-before'),
+    after: document.getElementById('frame-after')
+  };
+  var rows = [];
+
+  function buildOf(source) {
+    return Object.keys(frames).filter(function (build) { return frames[build].contentWindow === source; })[0];
+  }
+
+  function verdictCell(g) {
+    var label = { pass: 'as expected', fail: 'defect', info: 'for reference' }[g.verdict];
+    return '<span class="' + g.verdict + '">' + label + '</span>';
+  }
+
+  function renderResults() {
+    document.querySelector('#results tbody').innerHTML = rows.map(function (g) {
+      var moved = g.kind === 'mouse click' ? '' : g.travel + ' px';
+      var scrolled = g.kind === 'mouse click' ? '' : g.scrolled + ' px';
+      return '<tr><td>' + TITLES[g.build] + '</td><td class="number">' + g.number + '</td><td>' + g.editor +
+        '</td><td>' + g.kind + '</td><td class="number">' + moved + '</td><td class="number">' + scrolled +
+        '</td><td>' + (g.cleared ? 'cleared' : 'kept') + '</td><td>' + verdictCell(g) + '</td></tr>';
+    }).join('') || EMPTY_ROW;
+  }
+
+  function showReady(build) {
+    document.getElementById('verdict-' + build).innerHTML =
+      '<span class="muted">swipe up from a clear button, then tap one</span>';
+  }
+
+  window.addEventListener('message', function (e) {
+    var build = buildOf(e.source);
+    if (!build || !e.data) { return; }
+
+    if (e.data.type === 'clear-button-ready') {
+      document.getElementById('no-touch').hidden = e.data.data.hasTouch;
+      showReady(build);
+    }
+
+    if (e.data.type === 'clear-button-gesture') {
+      var g = e.data.data;
+      rows.push(g);
+      renderResults();
+      document.getElementById('verdict-' + build).innerHTML =
+        g.kind + ' on the ' + g.editor + ' clear button: <span class="' + g.verdict + '">' + g.text + '</span>';
+    }
+  });
+
+  document.getElementById('reset').addEventListener('click', function () {
+    rows = [];
+    renderResults();
+    Object.keys(frames).forEach(function (build) {
+      frames[build].contentWindow.postMessage({ type: 'clear-button-reset' }, '*');
+      showReady(build);
+    });
+  });
+
+  renderResults();
+  if (!window.matchMedia('(max-width: 760px)').matches) {
+    Object.keys(frames).forEach(function (build) {
+      frames[build].src = 'frame.html?build=' + build;
+    });
+  }
+}());
+</script>
+</body>
+</html>

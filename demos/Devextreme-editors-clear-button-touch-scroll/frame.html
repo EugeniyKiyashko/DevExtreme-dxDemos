@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Clear button and touch scroll</title>
+<link rel="stylesheet" href="css/dx.fluent.blue.light.css">
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; color: #263238; background: #fff; }
+  #bar { position: sticky; top: 0; z-index: 10; padding: 8px 12px; background: #263238; color: #eceff1; font-size: 13px; }
+  #bar .builds { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  #bar a, #bar button { font: inherit; padding: 5px 10px; border: 1px solid #78909c; border-radius: 4px;
+                        background: transparent; color: #eceff1; text-decoration: none; cursor: pointer; }
+  #bar a.current { background: #eceff1; color: #263238; font-weight: 600; }
+  #bar button { margin-left: auto; }
+  #state { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #ffe082; }
+  #gestures { margin: 4px 0 0; padding: 0; list-style: none; min-height: 1.5em; }
+  #gestures li { padding: 1px 0; }
+  .pass { color: #a5d6a7; font-weight: 600; }
+  .fail { color: #ef9a9a; font-weight: 600; }
+  .info { color: #90caf9; font-weight: 600; }
+  .hint { margin: 0; padding: 14px 16px 0; color: #546e7a; }
+  #no-touch { margin: 12px 16px 0; padding: 10px 12px; background: #fff3e0; border: 1px solid #ffb74d; border-radius: 4px; color: #6d4c00; }
+  .field { padding: 18px 16px 0; max-width: 420px; }
+  .field label { display: block; margin-bottom: 6px; font-size: 13px; color: #546e7a; }
+  .filler { height: 2400px; margin-top: 28px; padding: 12px 16px; color: #90a4ae;
+            background: repeating-linear-gradient(#fff, #fff 99px, #cfd8dc 100px); }
+  body.embedded #bar .builds a { display: none; }
+</style>
+</head>
+<body class="dx-viewport">
+
+<div id="bar">
+  <div class="builds">
+    <a data-build="before" href="frame.html?build=before">before the fix</a>
+    <a data-build="after" href="frame.html?build=after">with the fix</a>
+    <button id="reset" type="button">Reset</button>
+  </div>
+  <div id="state">loading the build…</div>
+  <ul id="gestures"></ul>
+</div>
+
+<p class="hint">Put a finger on a clear button (×) and swipe up, as if to scroll the page. Then tap a clear button.</p>
+<p id="no-touch" hidden>This browser reports no touch screen, and the defect needs touch input. Open the page on
+a phone or tablet, or turn on device emulation in the browser's developer tools and reload the page.</p>
+
+<div class="field" id="ddb"><label>DropDownBox</label><div class="editor"></div></div>
+<div class="field" id="tb"><label>TextBox</label><div class="editor"></div></div>
+<div class="field" id="sb"><label>SelectBox</label><div class="editor"></div></div>
+
+<div class="filler">The page continues below, so there is room to scroll.</div>
+
+<script>
+(function () {
+  var build = new URLSearchParams(location.search).get('build') === 'after' ? 'after' : 'before';
+  var embedded = window.parent !== window;
+  var hasTouch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+
+  var NAMES = { ddb: 'DropDownBox', tb: 'TextBox', sb: 'SelectBox' };
+  var INITIAL = { ddb: 1, tb: 'text', sb: 1 };
+  var ITEMS = [{ id: 1, text: 'One' }, { id: 2, text: 'Two' }];
+  var SWIPE_TRAVEL_PX = 10;
+  var LONG_PRESS_MS = 500;
+  var SETTLE_MS = 700;
+
+  var editors = null;
+  var gestures = [];
+  var gesture = null;
+  var lastTouchEnd = -Infinity;
+
+  document.body.classList.toggle('embedded', embedded);
+  document.querySelectorAll('#bar a').forEach(function (link) {
+    link.classList.toggle('current', link.dataset.build === build);
+  });
+  document.getElementById('no-touch').hidden = hasTouch || embedded;
+
+  function notifyParent(type, data) {
+    if (embedded) {
+      window.parent.postMessage({ type: type, build: build, data: data }, '*');
+    }
+  }
+
+  function isEmpty(id) {
+    var value = editors[id].option('value');
+    return value === null || value === undefined || value === '';
+  }
+
+  function shownValue(id) {
+    if (isEmpty(id)) { return 'empty'; }
+    var value = editors[id].option('value');
+    var item = ITEMS.filter(function (i) { return i.id === value; })[0];
+    return JSON.stringify(id === 'tb' || !item ? value : item.text);
+  }
+
+  function renderState() {
+    document.getElementById('state').textContent = Object.keys(NAMES).map(function (id) {
+      return NAMES[id] + ' ' + shownValue(id);
+    }).join(' | ') + ' | page scrolled ' + Math.round(window.scrollY) + ' px';
+  }
+
+  function describe(g) {
+    var text = g.kind + ' on the ' + g.editor + ' clear button: ';
+    if (g.kind === 'swipe') {
+      text += 'finger moved ' + g.travel + ' px, page scrolled ' + g.scrolled + ' px, ';
+    }
+    return text;
+  }
+
+  function renderGestures() {
+    document.getElementById('gestures').innerHTML = gestures.slice(-3).map(function (g) {
+      return '<li>' + g.number + '. ' + describe(g) + '<span class="' + g.verdict + '">' + g.text + '</span></li>';
+    }).join('');
+  }
+
+  function record(g) {
+    g.number = gestures.length + 1;
+    g.build = build;
+    gestures.push(g);
+    renderGestures();
+    notifyParent('clear-button-gesture', g);
+  }
+
+  function placeOf(target) {
+    var field = target && target.closest ? target.closest('.field') : null;
+    if (!field) { return null; }
+    return { id: field.id, onClear: !!target.closest('.dx-clear-button-area') };
+  }
+
+  function finishTouch(g, duration) {
+    var cleared = isEmpty(g.place.id);
+    var travel = Math.round(g.travel);
+    var kind = 'tap';
+    var verdict = cleared ? 'pass' : 'fail';
+    var text = cleared ? 'value cleared' : 'value not cleared';
+
+    if (travel >= SWIPE_TRAVEL_PX) {
+      kind = 'swipe';
+      verdict = cleared ? 'fail' : 'pass';
+      text = cleared ? 'value cleared by a scroll gesture' : 'value kept';
+    } else if (duration >= LONG_PRESS_MS) {
+      kind = 'long press';
+      verdict = 'info';
+      text = cleared ? 'value cleared' : 'value kept';
+    }
+
+    record({
+      editor: NAMES[g.place.id], kind: kind, travel: travel, duration: Math.round(duration),
+      scrolled: Math.round(window.scrollY - g.scrollStart), cleared: cleared, verdict: verdict, text: text,
+    });
+  }
+
+  function watchGestures() {
+    var passiveCapture = { capture: true, passive: true };
+
+    document.addEventListener('touchstart', function (e) {
+      var touch = e.touches[0];
+      gesture = e.touches.length === 1 ? {
+        place: placeOf(e.target), time: performance.now(), x: touch.clientX, y: touch.clientY,
+        travel: 0, scrollStart: window.scrollY,
+      } : null;
+    }, passiveCapture);
+
+    document.addEventListener('touchmove', function (e) {
+      if (!gesture) { return; }
+      var touch = e.touches[0];
+      gesture.travel = Math.max(gesture.travel, Math.hypot(touch.clientX - gesture.x, touch.clientY - gesture.y));
+    }, passiveCapture);
+
+    ['touchend', 'touchcancel'].forEach(function (type) {
+      document.addEventListener(type, function () {
+        var g = gesture;
+        gesture = null;
+        lastTouchEnd = performance.now();
+        if (!g || !g.place || !g.place.onClear) { return; }
+        var duration = lastTouchEnd - g.time;
+        setTimeout(function () { finishTouch(g, duration); }, SETTLE_MS);
+      }, passiveCapture);
+    });
+
+    document.addEventListener('click', function (e) {
+      var place = placeOf(e.target);
+      if (!place || !place.onClear || performance.now() - lastTouchEnd < 1000) { return; }
+      setTimeout(function () {
+        var cleared = isEmpty(place.id);
+        record({
+          editor: NAMES[place.id], kind: 'mouse click', travel: 0, duration: 0, scrolled: 0, cleared: cleared,
+          verdict: cleared ? 'pass' : 'fail', text: cleared ? 'value cleared' : 'value not cleared',
+        });
+      }, 100);
+    }, true);
+  }
+
+  function reset() {
+    if (!editors) { return; }
+    Object.keys(INITIAL).forEach(function (id) { editors[id].option('value', INITIAL[id]); });
+    window.scrollTo(0, 0);
+    gestures = [];
+    renderGestures();
+  }
+
+  function start() {
+    var ui = window.DevExpress.ui;
+    var listOptions = {
+      value: INITIAL.sb, valueExpr: 'id', displayExpr: 'text', dataSource: ITEMS, showClearButton: true,
+    };
+
+    editors = {
+      ddb: new ui.dxDropDownBox(document.querySelector('#ddb .editor'), Object.assign({}, listOptions, {
+        inputAttr: { 'aria-label': NAMES.ddb },
+        contentTemplate: function () {
+          var content = document.createElement('div');
+          content.textContent = 'Drop-down content';
+          content.style.padding = '12px';
+          return content;
+        },
+      })),
+      tb: new ui.dxTextBox(document.querySelector('#tb .editor'), {
+        value: INITIAL.tb, showClearButton: true, inputAttr: { 'aria-label': NAMES.tb },
+      }),
+      sb: new ui.dxSelectBox(document.querySelector('#sb .editor'), Object.assign({}, listOptions, {
+        inputAttr: { 'aria-label': NAMES.sb },
+      })),
+    };
+
+    watchGestures();
+    renderState();
+    setInterval(renderState, 200);
+    notifyParent('clear-button-ready', { hasTouch: hasTouch });
+  }
+
+  document.getElementById('reset').addEventListener('click', reset);
+  window.addEventListener('message', function (e) {
+    if (e.source === window.parent && e.data && e.data.type === 'clear-button-reset') { reset(); }
+  });
+
+  var script = document.createElement('script');
+  script.src = 'js/dx.all.debug.' + build + '.js';
+  script.onload = start;
+  script.onerror = function () { document.getElementById('state').textContent = 'The build did not load.'; };
+  document.head.appendChild(script);
+}());
+</script>
+</body>
+</html>
