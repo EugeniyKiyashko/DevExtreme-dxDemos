@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Панель</title>
+<style>
+  html, body { margin: 0; background: #fff !important; }
+  body { padding: 12px; font: 13px/1.4 system-ui, sans-serif; box-sizing: border-box; }
+  .edge { display: flex; align-items: center; gap: 8px; color: #5b6472; }
+  .edge input { width: 90px; padding: 3px 6px; border: 1px solid #c3c9d2; border-radius: 4px; font: inherit; }
+  #host { margin: 12px 0; }
+  :focus { outline: 3px solid #d9480f !important; outline-offset: 1px; }
+</style>
+</head>
+<body class="dx-viewport">
+<div class="edge"><input id="before" aria-label="до"> до панели</div>
+<div id="host"></div>
+<div class="edge"><input id="after" aria-label="после"> после панели</div>
+<script src="scenarios.js"></script>
+<script>
+  const query = new URLSearchParams(window.location.search);
+  const side = query.get('side');
+  const scenario = window.GROUPS.flatMap((g) => g.items).find((s) => s.id === query.get('id'));
+  const param = scenario.params?.find((p) => window.PARAM_ID(p) === query.get('p')) ?? scenario.params?.[0];
+  const cdn = 'https://cdn3.devexpress.com/jslib/26.2.3';
+  const container = document.getElementById('host');
+  const errors = [];
+  let current;
+  let widgetName = '';
+
+  const closeBanner = () => document.querySelector('dx-license svg#Layer_1')?.parentElement.click();
+  window.addEventListener('error', (e) => errors.push(e.message ?? 'не загрузился файл'), true);
+
+  const wait = (ms = 60) => new Promise((resolve) => { setTimeout(resolve, ms); });
+  const newElement = (parent = container) => parent.appendChild(document.createElement('div'));
+  const button = (text, item = {}) => ({ widget: 'dxButton', location: 'before', ...item, options: { text, ...item.options } });
+  const DEFAULTS = {
+    dxSelectBox: { items: ['s1', 's2'] }, dxCheckBox: { text: 'x' }, dxButtonGroup: { items: [{ text: 'g1' }, { text: 'g2' }] },
+    dxDropDownButton: { text: 'd', items: ['1'] }, dxMenu: { items: [{ text: 'mm' }] }, dxTabs: { items: [{ text: 't1' }, { text: 't2' }] },
+    dxLookup: { items: ['L1', 'L2'], value: 'L1' }, dxRadioGroup: { items: ['r1', 'r2'] },
+  };
+  const widget = (name, options = {}, item = {}) => { widgetName = name.slice(2); return { widget: name, location: 'before', ...item, options: { ...DEFAULTS[name], ...options } }; };
+  const template = (html) => ({ location: 'before', template: () => { const e = document.createElement('div'); e.innerHTML = html; return e; } });
+  const templateWidget = (name, options) => ({ location: 'before', template: () => { const e = document.createElement('div'); new DevExpress.ui[name](e, options); return e; } });
+  const toolbar = (items, options = {}, element = newElement()) => { current = new DevExpress.ui.dxToolbar(element, { items, ...options }); return current; };
+  const toolbarElement = (items) => { const e = document.createElement('div'); new DevExpress.ui.dxToolbar(e, { items }); return e; };
+  const triggerShown = () => container.querySelectorAll('.dx-visibility-change-handler').forEach((e) => DevExpress.events.trigger(e, 'dxshown', { bubbles: false }));
+  const component = (name, options) => {
+    const base = /Grid|TreeList|CardView/.test(name) ? { dataSource: [{ id: 1, name: 'x' }], keyExpr: 'id', height: 200 }
+      : { dxScheduler: { currentDate: new Date(2026, 0, 5), dataSource: [], views: ['day'], height: 230 }, dxDiagram: { height: 230 }, dxHtmlEditor: { height: 200 } }[name];
+    current = new DevExpress.ui[name](newElement(), { ...base, ...options });
+    return current;
+  };
+  const openNested = async (name, content) => {
+    const element = newElement(); const empty = () => document.createElement('div');
+    if (name === 'dxAccordion') {
+      const x = new DevExpress.ui.dxAccordion(element, { deferRendering: false, focusStateEnabled: false, animationDuration: 0, collapsible: true, selectedIndex: 0, items: [{ title: '1', template: empty }, { title: '2', template: content }] });
+      await wait(); x.option('selectedIndex', 1); await wait(100);
+    } else if (name === 'dxDrawer') {
+      const x = new DevExpress.ui.dxDrawer(element, { opened: false, animationEnabled: false, openedStateMode: 'push', template: () => { const e = content(); e.style.width = '300px'; return e; } });
+      await wait(); await x.show();
+    } else {
+      container.style.height = '120px';
+      const x = new DevExpress.ui.dxSplitter(element, { focusStateEnabled: false, separatorSize: 1, allowKeyboardNavigation: false, items: [{ collapsed: true, collapsible: true, resizable: false, size: '300px', template: content }, { resizable: false, template: empty }] });
+      await wait(); x.option('items[0].collapsed', false);
+    }
+  };
+
+  const visible = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const label = (e) => {
+    if (!e || e === document.body) return 'нигде';
+    if (e.id === 'before') return 'до';
+    if (e.id === 'after') return 'после';
+    if (e.classList.contains('dx-lookup')) return 'Lookup (пустая)';
+    if (e.classList.contains('dx-lookup-field')) return 'Lookup';
+    if (e.closest('.dx-dropdownmenu-button')) return '⋮';
+    if (e.closest('.dx-overlay-wrapper') && !e.closest('.dx-toolbar-menu-section')) return 'открытый список';
+    const item = e.closest('.dx-toolbar-item, .dx-toolbar-menu-section .dx-item');
+    if (!item) return container.contains(e) ? 'содержимое компонента' : e.tagName.toLowerCase();
+    if (e.closest('.dx-button') && !e.closest('.dx-dropdownbutton, .dx-buttongroup, .dx-texteditor')) return e.closest('.dx-button').textContent.trim() || e.closest('.dx-button').getAttribute('aria-label') || 'кнопка';
+    if (widgetName) return widgetName;
+    if (e.closest('.dx-selectbox')) return 'SelectBox';
+    return e.textContent.trim().slice(0, 20) || e.getAttribute('aria-label') || e.tagName.toLowerCase();
+  };
+  const stops = () => {
+    const root = [...container.querySelectorAll('.dx-toolbar')].find(visible);
+    if (!root) return [];
+    return [...root.querySelectorAll('*')].filter((e) => e.tabIndex >= 0 && (e.hasAttribute('tabindex') || /^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.tagName)) && !e.disabled && visible(e)).map(label).filter((name, i, all) => name !== all[i - 1]);
+  };
+
+  let path = [];
+  let last = '';
+  const send = (type, extra = {}) => window.parent.postMessage({ source: 'toolbar-check', side, id: scenario.id, type, ...extra }, '*');
+  const sendState = () => {
+    const state = { stops: stops(), focus: document.hasFocus() ? label(document.activeElement) : '', path, errors };
+    const text = JSON.stringify(state);
+    if (text !== last) { last = text; send('state', state); }
+  };
+  document.addEventListener('focusin', (e) => {
+    const name = label(e.target);
+    if (name === 'до') path = [];
+    if (path.at(-1) !== name || name.startsWith('DateRange')) path = [...path, name].slice(-12);
+    sendState();
+  });
+  document.addEventListener('focusout', () => setTimeout(sendState));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '1' && scenario.act) { e.preventDefault(); e.stopImmediatePropagation(); scenario.act(param); setTimeout(sendState, 100); }
+  }, true);
+  window.addEventListener('message', (e) => {
+    if (e.data === 'toolbar-check:focus') { window.focus(); document.getElementById('before').focus(); }
+  });
+
+  const load = (tag, props) => new Promise((resolve) => { const e = Object.assign(document.createElement(tag), props); e.onload = resolve; e.onerror = resolve; document.head.append(e); });
+  (async () => {
+    const before = side === 'before';
+    if (param?.lib) {
+      await load('link', { rel: 'stylesheet', href: 'lib/css/dx.fluent.blue.light.css' });
+      await load('script', { src: `lib/fw/${param.lib}-${before ? 'orig' : 'fixed'}.js` });
+      await window.mount(param.caseName);
+      await wait(250);
+      window.change();
+      await wait(250);
+    } else {
+      const base = before ? cdn : 'lib';
+      await load('link', { rel: 'stylesheet', href: `${base}/css/dx.fluent.blue.light.css` });
+      for (const lib of scenario.libs ?? []) {
+        if (lib === 'dx-diagram') await load('link', { rel: 'stylesheet', href: 'lib/css/dx-diagram.min.css' });
+        await load('script', { src: `lib/js/${lib}.min.js` });
+      }
+      await load('script', { src: `${base}/js/dx.all.js` });
+      await scenario.run(param);
+      await wait(150);
+    }
+    closeBanner();
+    window.ready = true;
+    send('ready');
+    sendState();
+    setInterval(sendState, 300);
+  })().catch((e) => { errors.push(e.message); window.ready = true; send('ready'); sendState(); });
+</script>
+</body>
+</html>
