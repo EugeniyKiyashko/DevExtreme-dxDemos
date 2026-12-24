@@ -75,6 +75,7 @@
     if (e.classList.contains('dx-lookup')) return 'Lookup (пустая)';
     if (e.classList.contains('dx-lookup-field')) return 'Lookup';
     if (e.closest('.dx-dropdownmenu-button')) return '⋮';
+    if (e.closest('.dx-overlay-wrapper')?.classList.contains('dx-dropdownmenu-popup-wrapper') && !e.closest('.dx-toolbar-menu-section')) return 'окно меню';
     if (e.closest('.dx-overlay-wrapper') && !e.closest('.dx-toolbar-menu-section')) return 'открытый список';
     const item = e.closest('.dx-toolbar-item, .dx-toolbar-menu-section .dx-item');
     if (!item) return container.contains(e) ? 'содержимое компонента' : e.tagName.toLowerCase();

@@ -205,6 +205,26 @@
           run: () => { toolbar([widget('dxLookup'), button('B')]); } },
       ],
     },
+    {
+      title: 'Режим выключен: allowKeyboardNavigation: false', state: 'pr',
+      items: [
+        { id: 'off-lookup', state: 'same', title: 'Выключили на ходу: Lookup после кнопки', text: 'Режим выключают у готовой панели, и каждый элемент становится отдельной остановкой. Lookup должен остаться доступным, как в 26.2.3. Две остановки слева до выключения - отдельная ошибка, она в разделе dxLookup.', params: ['в панели', 'в шаблоне'], steps: ['Tab: фокус на A', 'клавиша 1: режим выключается', 'Tab: фокус на Lookup', 'Tab: фокус на B'], keys: ['Tab', '1', 'Tab', 'Tab'], wasPath: ['A', 'A', 'Lookup', 'B'], nowPath: ['A', 'A', 'Lookup', 'B'], wasText: 'Остановки Tab: A, Lookup, B.', nowText: 'То же самое.',
+          act: () => { current.option('allowKeyboardNavigation', false); },
+          run: (p) => { const lookup = widget('dxLookup'); toolbar([button('A'), p === 'в шаблоне' ? templateWidget('dxLookup', lookup.options) : lookup, button('B')]); } },
+        { id: 'off-lookup-menu', state: 'same', title: 'Выключили на ходу: Lookup в меню «⋮»', text: 'В меню панели лежат кнопка M и Lookup. Меню открывали, пока режим был включён, потом режим выключили.', steps: ['Tab, стрелка вправо, Enter: меню открыто', 'Escape: меню закрыто', 'клавиша 1: режим выключается', 'Enter: меню снова открыто', 'Tab: фокус на M', 'Tab: фокус на Lookup'], keys: ['Tab', 'ArrowRight', 'Enter', 'Escape', '1', 'Enter', 'Tab', 'Tab'], height: 300, wasPath: ['A', '⋮', 'M', '⋮', '⋮', 'окно меню', 'M', 'Lookup'], nowPath: ['A', '⋮', 'M', '⋮', '⋮', 'окно меню', 'M', 'Lookup'], wasText: 'В меню две остановки: M и Lookup.', nowText: 'То же самое.',
+          act: () => { current.option('allowKeyboardNavigation', false); },
+          run: () => { toolbar([button('A'), button('M', { locateInMenu: 'always' }), widget('dxLookup', {}, { locateInMenu: 'always' })]); } },
+        { id: 'off-lookup-first', title: 'Выключили на ходу: Lookup стоит первым', text: 'Режим выключили у готовой панели, в ней Lookup и кнопка B.', each: true, was: ['Lookup (пустая)', 'Lookup', 'B'], now: ['Lookup', 'B'],
+          run: () => { const t = toolbar([widget('dxLookup'), button('B')]); t.option('allowKeyboardNavigation', false); } },
+        { id: 'off-slider-first', title: 'Выключили на ходу: Slider стоит первым', text: 'Режим выключили у готовой панели, в ней Slider и кнопка B.', each: true, was: ['B'], now: ['Slider', 'B'],
+          run: () => { const t = toolbar([widget('dxSlider', { width: 120 }), button('B')]); t.option('allowKeyboardNavigation', false); } },
+        { id: 'off-start', state: 'same', title: 'Режим выключен с самого начала', text: 'Панель сразу создали с allowKeyboardNavigation: false. Каждый элемент - отдельная остановка.', each: true, params: ['кнопки', 'первую кнопку скрыли', 'Lookup', 'RadioGroup', 'Slider', 'обычный <button>', 'меню «⋮»'],
+          was: (p) => ({ кнопки: ['A', 'B', 'C'], 'первую кнопку скрыли': ['B', 'C'], 'обычный <button>': ['A', 'T', 'B'], 'меню «⋮»': ['A', '⋮'] }[p] ?? ['A', p, 'B']), now: (p) => ({ кнопки: ['A', 'B', 'C'], 'первую кнопку скрыли': ['B', 'C'], 'обычный <button>': ['A', 'T', 'B'], 'меню «⋮»': ['A', '⋮'] }[p] ?? ['A', p, 'B']),
+          run: (p) => { const off = { allowKeyboardNavigation: false }; const second = { Lookup: () => widget('dxLookup'), RadioGroup: () => widget('dxRadioGroup'), Slider: () => widget('dxSlider', { width: 120 }), 'обычный <button>': () => template('<button type="button">T</button>') }[p]; if (second) { toolbar([button('A'), second(), button('B')], off); return; } if (p === 'меню «⋮»') { toolbar([button('A'), button('M', { locateInMenu: 'always' })], off); return; } const t = toolbar([button('A'), button('B'), button('C')], off); if (p === 'первую кнопку скрыли') t.option('items[0].visible', false); } },
+        { id: 'off-old', state: 'old', title: 'Выключили на ходу: старая ошибка', text: 'Режим выключили у готовой панели, выбранный элемент стоит между A и B. До него нельзя дойти по Tab ни в 26.2.3, ни сейчас.', each: true, params: ['RadioGroup', 'Slider', 'обычный <button>'], was: ['A', 'B'], now: ['A', 'B'],
+          run: (p) => { const second = { RadioGroup: () => widget('dxRadioGroup'), Slider: () => widget('dxSlider', { width: 120 }), 'обычный <button>': () => template('<button type="button">T</button>') }[p]; const t = toolbar([button('A'), second(), button('B')]); t.option('allowKeyboardNavigation', false); } },
+      ],
+    },
   ];
   window.GROUPS = groups;
   window.PARAM_ID = (p) => (p && typeof p === 'object' ? p.id : p ?? '');
