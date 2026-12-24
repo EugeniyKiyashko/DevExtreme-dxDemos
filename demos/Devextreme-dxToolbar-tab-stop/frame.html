@@ -44,6 +44,7 @@
   const templateWidget = (name, options) => ({ location: 'before', template: () => { const e = document.createElement('div'); new DevExpress.ui[name](e, options); return e; } });
   const toolbar = (items, options = {}, element = newElement()) => { current = new DevExpress.ui.dxToolbar(element, { items, ...options }); return current; };
   const toolbarElement = (items) => { const e = document.createElement('div'); new DevExpress.ui.dxToolbar(e, { items }); return e; };
+  const addInvisibleStyle = () => { document.head.appendChild(document.createElement('style')).textContent = '.invisible-item { visibility: hidden !important; }'; };
   const triggerShown = () => container.querySelectorAll('.dx-visibility-change-handler').forEach((e) => DevExpress.events.trigger(e, 'dxshown', { bubbles: false }));
   const component = (name, options) => {
     const base = /Grid|TreeList|CardView/.test(name) ? { dataSource: [{ id: 1, name: 'x' }], keyExpr: 'id', height: 200 }
