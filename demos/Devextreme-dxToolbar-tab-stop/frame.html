@@ -72,6 +72,9 @@
     if (!e || e === document.body) return 'нигде';
     if (e.id === 'before') return 'до';
     if (e.id === 'after') return 'после';
+    if (e.classList.contains('dx-cardview-card')) return 'карточка';
+    if (e.closest('.dx-cardview-card') && e.querySelector('.dx-icon-trash')) return 'Delete';
+    if (e.closest('.dx-cardview-card') && e.querySelector('.dx-icon-edit')) return 'Edit';
     if (e.classList.contains('dx-lookup')) return 'Lookup (пустая)';
     if (e.classList.contains('dx-lookup-field')) return 'Lookup';
     if (e.closest('.dx-dropdownmenu-button')) return '⋮';
@@ -79,7 +82,7 @@
     if (e.closest('.dx-overlay-wrapper') && !e.closest('.dx-toolbar-menu-section')) return 'открытый список';
     const item = e.closest('.dx-toolbar-item, .dx-toolbar-menu-section .dx-item');
     if (!item) return container.contains(e) ? 'содержимое компонента' : e.tagName.toLowerCase();
-    if (e.closest('.dx-button') && !e.closest('.dx-dropdownbutton, .dx-buttongroup, .dx-texteditor')) return e.closest('.dx-button').textContent.trim() || e.closest('.dx-button').getAttribute('aria-label') || 'кнопка';
+    if (e.closest('.dx-button') && !e.closest('.dx-dropdownbutton, .dx-buttongroup, .dx-texteditor')) { const b = e.closest('.dx-button'); return (b.classList.contains('dx-button-has-text') ? b.textContent.trim() : b.getAttribute('aria-label')) || b.textContent.trim() || 'кнопка'; }
     if (widgetName) return widgetName;
     if (e.closest('.dx-selectbox')) return 'SelectBox';
     return e.textContent.trim().slice(0, 20) || e.getAttribute('aria-label') || e.tagName.toLowerCase();
@@ -99,6 +102,7 @@
     if (text !== last) { last = text; send('state', state); }
   };
   document.addEventListener('focusin', (e) => {
+    if (e.target.hasAttribute('data-dx-focus-decoy')) return;
     const name = label(e.target);
     if (name === 'до') path = [];
     if (path.at(-1) !== name || name.startsWith('DateRange')) path = [...path, name].slice(-12);

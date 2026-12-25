@@ -25,7 +25,7 @@
   #title { font-size: 24px; line-height: 1.25; margin: 2px 0 6px; text-wrap: balance; }
   #text { margin: 0 0 12px; max-width: 72ch; }
   .state { font-size: 13px; font-weight: 600; }
-  .state.pr { color: var(--good); } .state.idea, .state.old { color: var(--warn); } .state.same { color: var(--muted); }
+  .state.pr { color: var(--good); } .state.idea, .state.old { color: var(--warn); } .state.same { color: var(--muted); } .state.side { color: var(--warn); }
   #todo { margin: 0 0 14px; max-width: 72ch; }
   #todo ol { margin: 4px 0 0; padding-left: 22px; }
   #params { margin: 0 0 14px; }
@@ -79,7 +79,7 @@
   let param;
 
   const list = (names) => names.join(names.length > 2 ? ', ' : ' и ');
-  const STATES = { pr: 'Исправление уже в PR', idea: 'Предложение, в PR его ещё нет', same: 'Не должно измениться', old: 'Старая ошибка, в этих PR не исправлена' };
+  const STATES = { pr: 'Исправление уже в PR', idea: 'Предложение, в PR его ещё нет', same: 'Не должно измениться', old: 'Старая ошибка, в этих PR не исправлена', side: 'Побочное изменение, оставили как есть' };
   const phrase = (path) => {
     if (!path.length) return 'До панели не дойти: Tab её пропускает.';
     if (all[index].each) return `Остановки Tab: ${path.join(', ')}.`;
@@ -181,7 +181,7 @@
     if (data.errors.length) { stops.textContent = `Ошибка: ${data.errors[0]}`; stops.className = 'bad'; } else {
       stops.textContent = data.stops.length ? `на ${list(data.stops)}` : 'нигде, панель недоступна';
       const s = all[index]; const right = s.each ? String(data.stops) === String(window.VALUE(s.now, param)) : data.stops.length === 1;
-      stops.className = s.state === 'same' ? '' : right && s.state !== 'old' ? 'good' : 'bad';
+      stops.className = s.state === 'same' || s.group.state === 'side' ? '' : right && s.state !== 'old' ? 'good' : 'bad';
     }
     box.querySelector('[data-role=path]').textContent = data.path.length ? data.path.join(' → ') : '-';
   });
